@@ -197,7 +197,7 @@ export const distroPages: ManualPage[] = [
     section: "7",
     group: "distros",
     blurb: "Rolling release y KISS práctico: el sistema base es poco, y el wiki explica el resto. No trae escritorio hasta que lo instalas.",
-    related: ["graficos", "paquetes", "elegir"],
+    related: ["arch-instalacion", "graficos", "paquetes", "elegir"],
     blocks: [
       {
         kind: "p",
@@ -208,7 +208,7 @@ export const distroPages: ManualPage[] = [
         rows: [
           { k: "Paquetes", v: "pacman. El AUR es un sitio de recetas, mantenido por usuarios, no por Arch." },
           { k: "Escritorio", v: "Ninguno. GNOME, Plasma, Xfce, Sway o Hyprland se instalan igual de explícitos." },
-          { k: "Instalador", v: "El clásico es el wiki, a mano. archinstall es un asistente dentro de la ISO." },
+          { k: "Instalador", v: "A mano, o con archinstall. Los dos caminos están en Instalar Arch." },
           { k: "Init", v: "systemd." },
           { k: "Documentación", v: "La ArchWiki. Sirve aunque no uses Arch." },
         ],
@@ -256,6 +256,250 @@ export const distroPages: ManualPage[] = [
         kind: "ext",
         label: "ArchWiki",
         href: "https://wiki.archlinux.org",
+      },
+    ],
+  },
+  {
+    id: "arch-instalacion",
+    title: "Instalar Arch",
+    name: "ARCHINST",
+    section: "8",
+    group: "distros",
+    blurb:
+      "Guía base para dejar Arch arrancando: la instalación clásica, orden por orden, y el menú archinstall que viene en la misma ISO.",
+    related: ["arch", "graficos", "paquetes"],
+    blocks: [
+      {
+        kind: "p",
+        text: "Las dos vías salen de la misma imagen oficial, arrancada desde un USB. En la ISO eres root y la shell es zsh: no hace falta sudo. Lo que instales con pacstrap es el sistema nuevo, montado en /mnt. archinstall escribe ese sistema por ti; la vía manual es la misma receta, visible.",
+      },
+      {
+        kind: "note",
+        tone: "warn",
+        text: "Formatear el disco equivocado borra lo que hubiera. Haz el primer intento en una máquina virtual, o desconecta los discos que no quieras tocar. Esta guía asume UEFI. Si cat /sys/firmware/efi/fw_platform_size no imprime nada, estás en BIOS: para ahí y sigue el esquema BIOS de la wiki, no este.",
+      },
+      {
+        kind: "h",
+        text: "Antes de cualquiera de las dos",
+      },
+      {
+        kind: "ul",
+        items: [
+          "Baja la ISO solo desde archlinux.org/download y comprueba la firma o el checksum de esa página.",
+          "Grábala en un USB. En el firmware, desactiva Secure Boot: la imagen oficial no arranca con él puesto.",
+          "Arranca la entrada Arch Linux install medium. Llegas a una consola, no a un escritorio.",
+        ],
+      },
+      {
+        kind: "cmds",
+        items: [
+          { cmd: "loadkeys la-latin1", desc: "Teclado latinoamericano. us si el teclado es estadounidense. list-keymaps lista el resto." },
+          { cmd: "cat /sys/firmware/efi/fw_platform_size", desc: "64 significa UEFI de 64 bits. Es el caso de esta guía." },
+          { cmd: "ip link", desc: "Nombre de la interfaz. El cable suele tener red sola." },
+          { cmd: "ping -c 3 archlinux.org", desc: "Si responde, puedes instalar. Si no, falta red." },
+          { cmd: "timedatectl", desc: "El reloj de la ISO ya se sincroniza. Debe verse NTP activo." },
+        ],
+      },
+      {
+        kind: "p",
+        text: "Con Wi-Fi, iwctl abre su propio prompt. station lista el dispositivo (a menudo wlan0), scan busca, get-networks muestra nombres y connect pide la clave. exit vuelve a la shell. Vuelve a probar el ping.",
+      },
+      {
+        kind: "cmds",
+        items: [
+          { cmd: "iwctl", desc: "Entra al cliente de iwd." },
+          { cmd: "station wlan0 scan", desc: "Dentro de iwctl. El nombre sale de device list." },
+          { cmd: "station wlan0 get-networks", desc: "Redes visibles." },
+          { cmd: "station wlan0 connect NOMBRE", desc: "Pide la contraseña y asocia." },
+        ],
+      },
+      {
+        kind: "h",
+        text: "Vía manual",
+      },
+      {
+        kind: "p",
+        text: "lsblk enseña discos y particiones. Un SATA aparece como /dev/sda; un NVMe, como /dev/nvme0n1, y sus particiones llevan p1, p2. En los ejemplos, sdX es el disco vacío que elegiste. No reutilices una partición EFI que ya arranque otro sistema: formatearla le quita el arranque.",
+      },
+      {
+        kind: "cmds",
+        items: [
+          { cmd: "lsblk -f", desc: "Discos, particiones y si ya tienen sistema de archivos." },
+          { cmd: "cfdisk /dev/sdX", desc: "Tabla gpt. Crea las particiones y escribe con Write." },
+        ],
+      },
+      {
+        kind: "kv",
+        rows: [
+          { k: "sdX1", v: "EFI System, 1 GiB. Será /boot." },
+          { k: "sdX2", v: "Linux swap. Opcional. 4 GiB alcanzan; también puedes dejarla fuera y usar zram después." },
+          { k: "sdX3", v: "Linux root (x86-64). El resto del disco. Será /." },
+        ],
+      },
+      {
+        kind: "cmds",
+        items: [
+          { cmd: "mkfs.fat -F 32 /dev/sdX1", desc: "Formatea la EFI nueva. No lo hagas sobre una EFI que ya uses." },
+          { cmd: "mkswap /dev/sdX2", desc: "Solo si creaste swap." },
+          { cmd: "mkfs.ext4 /dev/sdX3", desc: "La raíz. ext4 es la base simple. btrfs es otra decisión, no este mínimo." },
+          { cmd: "mount /dev/sdX3 /mnt", desc: "Monta la raíz del sistema nuevo." },
+          { cmd: "mount --mkdir /dev/sdX1 /mnt/boot", desc: "La EFI queda en /boot, que es lo más simple para systemd-boot." },
+          { cmd: "swapon /dev/sdX2", desc: "Activa la swap, si existe, antes de generar el fstab." },
+        ],
+      },
+      {
+        kind: "p",
+        text: "Los espejos están en /etc/pacman.d/mirrorlist. Sube al principio uno cercano, o deja que reflector elija. Si reflector no está, edita el archivo a mano: el orden de esa lista es el orden de descarga.",
+      },
+      {
+        kind: "cmds",
+        items: [
+          {
+            cmd: "reflector --country Mexico --latest 10 --sort rate --save /etc/pacman.d/mirrorlist",
+            desc: "Opcional. Cambia el país si hace falta. Esto solo afecta a la instalación.",
+          },
+          {
+            cmd: "pacstrap -K /mnt base linux linux-firmware networkmanager sudo nano",
+            desc: "Sistema mínimo. -K crea un llavero de pacman nuevo en /mnt. Añade intel-ucode o amd-ucode según el procesador.",
+          },
+          { cmd: "genfstab -U /mnt >> /mnt/etc/fstab", desc: "Escribe el arranque de discos por UUID. Ábrelo y míralo antes de seguir." },
+          { cmd: "arch-chroot -S /mnt", desc: "Entras al sistema nuevo. El prompt cambia. -S es el modo systemd que usa la guía oficial." },
+        ],
+      },
+      {
+        kind: "p",
+        text: "A partir de aquí las rutas son las del sistema instalado, no las de la ISO. La zona del ejemplo es America/Mexico_City. Lista el resto con ls /usr/share/zoneinfo.",
+      },
+      {
+        kind: "cmds",
+        items: [
+          { cmd: "ln -sf /usr/share/zoneinfo/America/Mexico_City /etc/localtime", desc: "Zona horaria." },
+          { cmd: "hwclock --systohc", desc: "Guarda esa hora en el reloj del firmware." },
+          { cmd: "passwd", desc: "Contraseña de root. No la dejes vacía." },
+          { cmd: "systemctl enable NetworkManager", desc: "Sin esto, al reiniciar no hay red. El paquete ya entró con pacstrap." },
+          { cmd: "useradd -m -G wheel -s /bin/bash tuusuario", desc: "Usuario de todos los días, en el grupo que podrá usar sudo." },
+          { cmd: "passwd tuusuario", desc: "Su contraseña." },
+          { cmd: "EDITOR=nano visudo", desc: "Quita el # de la línea %wheel ALL=(ALL:ALL) ALL." },
+        ],
+      },
+      {
+        kind: "pre",
+        text: "# /etc/locale.gen  — deja sin # estas dos y corre locale-gen\nen_US.UTF-8 UTF-8\nes_MX.UTF-8 UTF-8\n\n# /etc/locale.conf\nLANG=es_MX.UTF-8\n\n# /etc/vconsole.conf\nKEYMAP=la-latin1\n\n# /etc/hostname\narch\n\n# /etc/hosts\n127.0.0.1  localhost\n::1        localhost\n127.0.1.1  arch.localdomain arch",
+      },
+      {
+        kind: "p",
+        text: "locale-gen después de editar locale.gen. Si el teclado de la consola es us, KEYMAP=us. hostnamectl no funciona aquí: no hay dbus. El archivo basta.",
+      },
+      {
+        kind: "h",
+        text: "Arranque con systemd-boot",
+      },
+      {
+        kind: "p",
+        text: "Con la EFI montada en /boot, systemd-boot no necesita un paquete aparte. El UUID de la raíz sale de blkid. Va en la línea options, no se inventa.",
+      },
+      {
+        kind: "cmds",
+        items: [
+          { cmd: "bootctl install", desc: "Instala systemd-boot en la EFI." },
+          { cmd: "blkid -s UUID -o value /dev/sdX3", desc: "El UUID de la raíz. Cópialo en la entrada de abajo." },
+        ],
+      },
+      {
+        kind: "pre",
+        text: "# /boot/loader/loader.conf\ndefault arch.conf\ntimeout 3\nconsole-mode max\neditor no\n\n# /boot/loader/entries/arch.conf\ntitle   Arch Linux\nlinux   /vmlinuz-linux\ninitrd  /initramfs-linux.img\noptions root=UUID=PON-AQUI-EL-UUID rw",
+      },
+      {
+        kind: "note",
+        tone: "tip",
+        text: "Si instalaste intel-ucode, añade initrd /intel-ucode.img encima de la línea del initramfs. Con amd-ucode el archivo es /amd-ucode.img. Las dos líneas initrd se quedan: primero el microcódigo, luego el initramfs.",
+      },
+      {
+        kind: "p",
+        text: "GRUB es la otra puerta, útil en BIOS o si vas a convivir con otro sistema. Sigue siendo dentro del chroot, con la EFI en /boot.",
+      },
+      {
+        kind: "cmds",
+        items: [
+          { cmd: "pacman -S grub efibootmgr", desc: "Solo si eliges GRUB en vez de systemd-boot. No instales los dos." },
+          {
+            cmd: "grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id=GRUB",
+            desc: "Escribe el cargador en la EFI.",
+          },
+          { cmd: "grub-mkconfig -o /boot/grub/grub.cfg", desc: "Genera el menú. Si el microcódigo está instalado, lo incorpora." },
+        ],
+      },
+      {
+        kind: "cmds",
+        items: [
+          { cmd: "exit", desc: "Sales del chroot y vuelves a la ISO." },
+          { cmd: "umount -R /mnt", desc: "Desmonta el sistema nuevo." },
+          { cmd: "reboot", desc: "Quita el USB cuando se apague la pantalla. Entras con tu usuario, no hace falta la ISO." },
+        ],
+      },
+      {
+        kind: "h",
+        text: "Vía archinstall",
+      },
+      {
+        kind: "p",
+        text: "archinstall viene en la ISO. Es un menú de texto, no un instalador gráfico: hace el particionado, el pacstrap, el usuario, la red y, si se lo pides, un escritorio. El sistema que queda es Arch. Los perfiles (GNOME, Plasma y compañía) son recetas de archinstall, no paquetes mantenidos como tal: mira qué van a instalar antes de aceptar.",
+      },
+      {
+        kind: "cmds",
+        items: [
+          { cmd: "archinstall", desc: "Arranca el menú guiado. Es lo mismo que archinstall guided." },
+        ],
+      },
+      {
+        kind: "kv",
+        rows: [
+          { k: "Espejos", v: "Elige tu país. Es la lista con la que va a bajar el sistema." },
+          { k: "Disco", v: "Best-effort default layout reparte solo y borra ese disco. El particionado manual no te impide crear particiones mal alineadas o solapadas." },
+          { k: "Archivos", v: "ext4 si quieres lo simple. btrfs si luego vas a usar instantáneas." },
+          { k: "Cifrado", v: "Opcional. Si lo activas, sin la frase no entra el sistema." },
+          { k: "Bootloader", v: "systemd-boot en UEFI. GRUB si es BIOS o vas a arrancar otro sistema." },
+          { k: "Perfil", v: "Minimal deja la consola. Desktop abre otro menú: GNOME, Plasma, Xfce, Sway, Hyprland." },
+          { k: "Audio", v: "PipeWire." },
+          { k: "Red", v: "NetworkManager. En cableado también puede quedar systemd-networkd." },
+          { k: "Usuario", v: "Crea uno y márcalo como superusuario. No dejes la contraseña de root vacía: puedes quedarte sin forma de entrar." },
+          { k: "Zona e idioma", v: "America/Mexico_City, teclado la-latin1 o us, locale es_MX.UTF-8." },
+          { k: "Kernel", v: "linux, el normal. linux-lts es el otro si prefieres ir un paso atrás." },
+        ],
+      },
+      {
+        kind: "p",
+        text: "Cuando el resumen cuadre, Install. Al terminar, reboot y quita el USB. La configuración se puede guardar desde el propio menú y repetir con archinstall --config ese archivo. Un ensayo sin escribir en el disco es archinstall --dry-run.",
+      },
+      {
+        kind: "note",
+        tone: "warn",
+        text: "Si pides ayuda, di que usaste archinstall. El registro queda en /var/log/archinstall/install.log. Un perfil no es soporte de los mantenedores de esos paquetes: si el escritorio falla, el paquete se depura igual, pero la selección fue de la receta.",
+      },
+      {
+        kind: "h",
+        text: "El primer arranque",
+      },
+      {
+        kind: "p",
+        text: "Entras con el usuario que creaste. La red, si NetworkManager quedó habilitado, se maneja con nmcli o con el icono del escritorio. A partir de aquí el mantenimiento es el de la página Arch Linux: el sistema se mueve entero.",
+      },
+      {
+        kind: "cmds",
+        items: [
+          { cmd: "sudo pacman -Syu", desc: "Primera actualización. En Arch no se instala sin haber sincronizado." },
+          { cmd: "nmcli device wifi connect NOMBRE password CLAVE", desc: "Si el escritorio todavía no está y el Wi-Fi no se copió de la ISO." },
+        ],
+      },
+      {
+        kind: "ext",
+        label: "Guía oficial de instalación",
+        href: "https://wiki.archlinux.org/title/Installation_guide",
+      },
+      {
+        kind: "ext",
+        label: "Archinstall en la wiki",
+        href: "https://wiki.archlinux.org/title/Archinstall",
       },
     ],
   },

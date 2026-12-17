@@ -38,6 +38,9 @@ const ALIASES: Record<string, string> = {
   cinnamon: "mint",
   lmde: "mint",
   apk: "alpine",
+  archinstall: "arch-instalacion",
+  "arch-install": "arch-instalacion",
+  "instalar arch": "arch-instalacion",
 };
 
 export const GROUPS: { id: PageGroup; label: string; dir: string }[] = [
