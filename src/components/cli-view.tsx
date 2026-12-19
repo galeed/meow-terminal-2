@@ -69,6 +69,7 @@ export function CliView({ cwd, setCwd }: { cwd: Cwd; setCwd: (cwd: Cwd) => void 
           event.preventDefault();
           submit(value);
         }}
+        onClick={() => inputRef.current?.focus()}
       >
         <span className="cli-prompt">
           <span className="text-primary">meow@manual</span>
@@ -85,6 +86,8 @@ export function CliView({ cwd, setCwd }: { cwd: Cwd; setCwd: (cwd: Cwd) => void 
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
+          enterKeyHint="send"
+          placeholder="help"
           onChange={(event) => setValue(event.target.value)}
           onKeyDown={(event) => {
             if (event.key === "ArrowUp") {

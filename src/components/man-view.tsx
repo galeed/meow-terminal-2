@@ -9,13 +9,13 @@ export function ManView({ page }: { page: ManualPage }) {
   const [copied, setCopied] = useState<string | null>(null);
 
   async function copy(key: string, cmd: string) {
-    try {
-      await navigator.clipboard.writeText(cmd);
-      setCopied(key);
-      window.setTimeout(() => setCopied((current) => (current === key ? null : current)), 1400);
-    } catch {
+    const ok = await writeClipboard(cmd);
+    if (!ok) {
       setCopied(null);
+      return;
     }
+    setCopied(key);
+    window.setTimeout(() => setCopied((current) => (current === key ? null : current)), 1400);
   }
 
   function annotate(cmd: string) {
@@ -23,8 +23,8 @@ export function ManView({ page }: { page: ManualPage }) {
     const line = `$ ${cmd}`;
     setDraft(current ? `${current}\n${line}` : line);
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.getElementById("notas")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "nearest" });
-    window.setTimeout(() => document.getElementById("nota-draft")?.focus(), 50);
+    document.getElementById("notas")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+    document.getElementById("nota-draft")?.focus();
   }
 
   return (
@@ -126,4 +126,33 @@ export function ManView({ page }: { page: ManualPage }) {
       ) : null}
     </article>
   );
+}
+
+async function writeClipboard(text: string) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    /* el webview a veces niega la API; sigue el recorte clásico */
+  }
+  try {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.top = "0";
+    area.style.left = "0";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.focus();
+    area.select();
+    area.setSelectionRange(0, text.length);
+    const ok = document.execCommand("copy");
+    area.remove();
+    return ok;
+  } catch {
+    return false;
+  }
 }

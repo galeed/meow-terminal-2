@@ -20,6 +20,26 @@ export function AppShell() {
   const page = getPage(pageId) ?? getPage("inicio");
 
   useEffect(() => {
+    const root = document.documentElement;
+    const apply = () => {
+      const viewport = window.visualViewport;
+      const height = Math.round(viewport?.height ?? window.innerHeight);
+      const offset = Math.round(viewport?.offsetTop ?? 0);
+      root.style.setProperty("--app-height", `${height}px`);
+      root.style.setProperty("--app-offset", `${offset}px`);
+    };
+    apply();
+    window.addEventListener("resize", apply);
+    window.visualViewport?.addEventListener("resize", apply);
+    window.visualViewport?.addEventListener("scroll", apply);
+    return () => {
+      window.removeEventListener("resize", apply);
+      window.visualViewport?.removeEventListener("resize", apply);
+      window.visualViewport?.removeEventListener("scroll", apply);
+    };
+  }, []);
+
+  useEffect(() => {
     let cancel = false;
     void (async () => {
       await useMeow.persist.rehydrate();
@@ -55,6 +75,20 @@ export function AppShell() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  useEffect(() => {
+    if (navOpen || searchOpen) return;
+    const body = document.body;
+    if (body.style.pointerEvents === "none") body.style.pointerEvents = "";
+    if (body.style.position === "fixed") {
+      body.style.position = "";
+      body.style.top = "";
+      body.style.left = "";
+      body.style.right = "";
+      body.style.width = "";
+    }
+    body.removeAttribute("data-scroll-locked");
+  }, [navOpen, searchOpen]);
 
   function enterCli() {
     if (page) setCwd({ kind: "page", id: page.id });
@@ -115,14 +149,28 @@ export function AppShell() {
         </div>
       </div>
 
-      <Dialog.Root open={navOpen} onOpenChange={setNavOpen}>
+      <Dialog.Root modal={false} open={navOpen} onOpenChange={setNavOpen}>
         <Dialog.Portal>
-          <Dialog.Overlay className="overlay" />
-          <Dialog.Content className="drawer">
-            <Dialog.Title className="side-label">Índice</Dialog.Title>
+          <div
+            className="overlay"
+            aria-hidden="true"
+            onPointerDown={(event) => {
+              event.preventDefault();
+              event.stopPropagation();
+              setNavOpen(false);
+            }}
+          />
+          <Dialog.Content
+            className="drawer"
+            onOpenAutoFocus={(event) => event.preventDefault()}
+            onCloseAutoFocus={(event) => event.preventDefault()}
+          >
+            <div className="drawer-head">
+              <Dialog.Title className="side-label">Índice</Dialog.Title>
+              <Dialog.Close className="btn">Cerrar</Dialog.Close>
+            </div>
             <Dialog.Description className="sr">Páginas del manual</Dialog.Description>
             <ManualNav onPick={() => setNavOpen(false)} />
-            <Dialog.Close className="btn drawer-close">Cerrar</Dialog.Close>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>

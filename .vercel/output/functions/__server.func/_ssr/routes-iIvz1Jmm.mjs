@@ -1,9 +1,9 @@
 import { i as __toESM } from "../_runtime.mjs";
 import { n as require_react } from "../_libs/@radix-ui/react-compose-refs+[...].mjs";
 import { n as require_jsx_runtime } from "../_libs/radix-ui__react-context+react.mjs";
-import { a as DialogOverlay, i as DialogDescription, n as DialogClose, o as DialogPortal, r as DialogContent, s as DialogTitle, t as Dialog } from "../_libs/@radix-ui/react-dialog+[...].mjs";
+import { a as DialogPortal, i as DialogDescription, n as DialogClose, o as DialogTitle, r as DialogContent, t as Dialog } from "../_libs/@radix-ui/react-dialog+[...].mjs";
 import { n as create, t as persist } from "../_libs/zustand.mjs";
-//#region node_modules/.nitro/vite/services/ssr/assets/routes-BeyuW-1H.js
+//#region node_modules/.nitro/vite/services/ssr/assets/routes-iIvz1Jmm.js
 var import_react = /* @__PURE__ */ __toESM(require_react());
 var import_jsx_runtime = require_jsx_runtime();
 var corePages = [
@@ -3212,6 +3212,7 @@ function CliView({ cwd, setCwd }) {
 				event.preventDefault();
 				submit(value);
 			},
+			onClick: () => inputRef.current?.focus(),
 			children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 					className: "cli-prompt",
@@ -3239,6 +3240,8 @@ function CliView({ cwd, setCwd }) {
 					autoCapitalize: "off",
 					autoCorrect: "off",
 					spellCheck: false,
+					enterKeyHint: "send",
+					placeholder: "help",
 					onChange: (event) => setValue(event.target.value),
 					onKeyDown: (event) => {
 						if (event.key === "ArrowUp") {
@@ -3269,13 +3272,12 @@ function ManView({ page }) {
 	const setDraft = useMeow((state) => state.setDraft);
 	const [copied, setCopied] = (0, import_react.useState)(null);
 	async function copy(key, cmd) {
-		try {
-			await navigator.clipboard.writeText(cmd);
-			setCopied(key);
-			window.setTimeout(() => setCopied((current) => current === key ? null : current), 1400);
-		} catch {
+		if (!await writeClipboard(cmd)) {
 			setCopied(null);
+			return;
 		}
+		setCopied(key);
+		window.setTimeout(() => setCopied((current) => current === key ? null : current), 1400);
 	}
 	function annotate(cmd) {
 		const current = useMeow.getState().draft.trim();
@@ -3284,9 +3286,9 @@ function ManView({ page }) {
 		const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 		document.getElementById("notas")?.scrollIntoView({
 			behavior: reduce ? "auto" : "smooth",
-			block: "nearest"
+			block: "start"
 		});
-		window.setTimeout(() => document.getElementById("nota-draft")?.focus(), 50);
+		document.getElementById("nota-draft")?.focus();
 	}
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("article", {
 		className: "article",
@@ -3394,6 +3396,32 @@ function ManView({ page }) {
 			}) : null
 		]
 	});
+}
+async function writeClipboard(text) {
+	try {
+		if (navigator.clipboard?.writeText) {
+			await navigator.clipboard.writeText(text);
+			return true;
+		}
+	} catch {}
+	try {
+		const area = document.createElement("textarea");
+		area.value = text;
+		area.setAttribute("readonly", "");
+		area.style.position = "fixed";
+		area.style.top = "0";
+		area.style.left = "0";
+		area.style.opacity = "0";
+		document.body.appendChild(area);
+		area.focus();
+		area.select();
+		area.setSelectionRange(0, text.length);
+		const ok = document.execCommand("copy");
+		area.remove();
+		return ok;
+	} catch {
+		return false;
+	}
 }
 function ManualNav({ onPick }) {
 	const pageId = useMeow((state) => state.pageId);
@@ -3568,10 +3596,20 @@ function SearchDialog({ open, onOpenChange }) {
 		onOpenChange(false);
 	}
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Dialog, {
+		modal: false,
 		open,
 		onOpenChange,
-		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(DialogPortal, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(DialogOverlay, { className: "overlay" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(DialogContent, {
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(DialogPortal, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+			className: "overlay",
+			"aria-hidden": "true",
+			onPointerDown: (event) => {
+				event.preventDefault();
+				event.stopPropagation();
+				onOpenChange(false);
+			}
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(DialogContent, {
 			className: "palette",
+			onCloseAutoFocus: (event) => event.preventDefault(),
 			onKeyDown: (event) => {
 				if (event.key === "ArrowDown") {
 					event.preventDefault();
@@ -3639,6 +3677,25 @@ function AppShell() {
 	});
 	const page = getPage(pageId) ?? getPage("inicio");
 	(0, import_react.useEffect)(() => {
+		const root = document.documentElement;
+		const apply = () => {
+			const viewport = window.visualViewport;
+			const height = Math.round(viewport?.height ?? window.innerHeight);
+			const offset = Math.round(viewport?.offsetTop ?? 0);
+			root.style.setProperty("--app-height", `${height}px`);
+			root.style.setProperty("--app-offset", `${offset}px`);
+		};
+		apply();
+		window.addEventListener("resize", apply);
+		window.visualViewport?.addEventListener("resize", apply);
+		window.visualViewport?.addEventListener("scroll", apply);
+		return () => {
+			window.removeEventListener("resize", apply);
+			window.visualViewport?.removeEventListener("resize", apply);
+			window.visualViewport?.removeEventListener("scroll", apply);
+		};
+	}, []);
+	(0, import_react.useEffect)(() => {
 		let cancel = false;
 		(async () => {
 			await useMeow.persist.rehydrate();
@@ -3672,6 +3729,19 @@ function AppShell() {
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
 	}, []);
+	(0, import_react.useEffect)(() => {
+		if (navOpen || searchOpen) return;
+		const body = document.body;
+		if (body.style.pointerEvents === "none") body.style.pointerEvents = "";
+		if (body.style.position === "fixed") {
+			body.style.position = "";
+			body.style.top = "";
+			body.style.left = "";
+			body.style.right = "";
+			body.style.width = "";
+		}
+		body.removeAttribute("data-scroll-locked");
+	}, [navOpen, searchOpen]);
 	function enterCli() {
 		if (page) setCwd({
 			kind: "page",
@@ -3769,24 +3839,37 @@ function AppShell() {
 				})]
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Dialog, {
+				modal: false,
 				open: navOpen,
 				onOpenChange: setNavOpen,
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(DialogPortal, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(DialogOverlay, { className: "overlay" }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(DialogContent, {
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(DialogPortal, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "overlay",
+					"aria-hidden": "true",
+					onPointerDown: (event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						setNavOpen(false);
+					}
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(DialogContent, {
 					className: "drawer",
+					onOpenAutoFocus: (event) => event.preventDefault(),
+					onCloseAutoFocus: (event) => event.preventDefault(),
 					children: [
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(DialogTitle, {
-							className: "side-label",
-							children: "Índice"
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "drawer-head",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(DialogTitle, {
+								className: "side-label",
+								children: "Índice"
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DialogClose, {
+								className: "btn",
+								children: "Cerrar"
+							})]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(DialogDescription, {
 							className: "sr",
 							children: "Páginas del manual"
 						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ManualNav, { onPick: () => setNavOpen(false) }),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(DialogClose, {
-							className: "btn drawer-close",
-							children: "Cerrar"
-						})
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ManualNav, { onPick: () => setNavOpen(false) })
 					]
 				})] })
 			}),
